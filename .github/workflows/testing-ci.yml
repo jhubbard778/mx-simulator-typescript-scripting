@@ -1,0 +1,35 @@
+name: Typecheck, Testing, and Build CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout to repository
+        uses: actions/checkout@v7
+
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Typecheck
+        run: npm run typecheck
+      
+      - name: Run tests
+        run: npm test -- --run
+
+      - name: Run Transpile
+        run: npm run build
+
+      - name: Run Transpile with Terser
+        run: npm run build:prod
