@@ -48,6 +48,29 @@ npm run build:prod
 
 This produces a minified output file via `@rollup/plugin-terser`, which is already included in the config.
 
+## Build Guard
+
+Every build checks the bundle before Rollup writes it, so a script that would fail in game never replaces a working `dist/frills.js`. The guard lives in `scripts/rollup-duktape-guard.mjs` and is registered in `rollup.config.mjs`, so it runs for `build`, `build:prod` and `watch` alike.
+
+It fails the build on:
+
+- `WeakMap`, `WeakSet`, `Promise`, `Symbol(...)` calls and BigInt literals such as `123n`
+- the `WeakMap` / `WeakSet` helpers that `#private` class members compile into
+- `super.method()` calls, which Babel turns into a `Reflect.get` call with a receiver
+- reads of `Symbol.toPrimitive`, which throw because `Symbol` is undefined (Babel's own `_toPrimitive` helper is exempt, since it returns early for string keys)
+- regexes using a flag other than `g`, `i` or `m`, and lookbehind such as `(?<=x)`
+
+Everything it reports is described in [Avoid These](#avoid-these) below — the fix is to change the source, not to get around the check. Two deliberate blind spots: a `typeof WeakMap` mention is allowed, because Babel's own helpers use it behind a guard, and a string literal that happens to contain something like `123n` is flagged anyway, erring toward a failed build. One thing it cannot see is a regex built with flags held in a variable (`new RegExp(pattern, flags)`), because the flags only exist at runtime; keep such flags to `g`, `i` and `m` by hand.
+
+To inspect the current output without building:
+
+```bash
+npm run check:build
+npm run check:build -- path/to/bundle.js
+```
+
+A production build is minified, so terser renames the helpers and the findings name globals and member accesses (`WeakMap`, `Reflect.get.bind(`) instead of `_classPrivateFieldGet` / `_superPropGet`. Coverage is the same either way.
+
 ## Using Plain JavaScript
 
 Everything in this setup works with plain `.js` files too — you don't have to use TypeScript. To convert `main.ts` to JavaScript:

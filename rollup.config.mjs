@@ -5,6 +5,7 @@ import resolveRollup from '@rollup/plugin-node-resolve';
 import terser from '@rollup/plugin-terser';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { duktapeGuard } from './scripts/rollup-duktape-guard.mjs';
 
 const production = process.env.NODE_ENV === 'production';
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -37,5 +38,6 @@ export default {
             ],
         }),
         production && terser(),
+        duktapeGuard(),
     ],
 };
