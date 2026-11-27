@@ -50,17 +50,9 @@ This produces a minified output file via `@rollup/plugin-terser`, which is alrea
 
 ## Build Guard
 
-Every build checks the bundle before Rollup writes it, so a script that would fail in game never replaces a working `dist/frills.js`. The guard lives in `scripts/rollup-duktape-guard.mjs` and is registered in `rollup.config.mjs`, so it runs for `build`, `build:prod` and `watch` alike.
+Every build checks the bundle before Rollup writes it, so a script that would fail in game never replaces a working `dist/frills.js`. It fails the build on the features listed under [ES5 / Duktape Considerations](#es5--duktape-considerations) — the fix is to change the source, not to get around the check — and it runs for `build`, `build:prod` and `watch` alike.
 
-It fails the build on:
-
-- `WeakMap`, `WeakSet`, `Promise`, `Symbol(...)` calls and BigInt literals such as `123n`
-- the `WeakMap` / `WeakSet` helpers that `#private` class members compile into
-- `super.method()` calls, which Babel turns into a `Reflect.get` call with a receiver
-- reads of `Symbol.toPrimitive`, which throw because `Symbol` is undefined (Babel's own `_toPrimitive` helper is exempt, since it returns early for string keys)
-- regexes using a flag other than `g`, `i` or `m`, and lookbehind such as `(?<=x)`
-
-Everything it reports is described in [Avoid These](#avoid-these) below — the fix is to change the source, not to get around the check. Two deliberate blind spots: a `typeof WeakMap` mention is allowed, because Babel's own helpers use it behind a guard, and a string literal that happens to contain something like `123n` is flagged anyway, erring toward a failed build. One thing it cannot see is a regex built with flags held in a variable (`new RegExp(pattern, flags)`), because the flags only exist at runtime; keep such flags to `g`, `i` and `m` by hand.
+One thing it cannot see is a regex built with flags held in a variable (`new RegExp(pattern, flags)`), because the flags only exist at runtime; keep such flags to `g`, `i` and `m` by hand.
 
 To inspect the current output without building:
 
@@ -69,7 +61,7 @@ npm run check:build
 npm run check:build -- path/to/bundle.js
 ```
 
-A production build is minified, so terser renames the helpers and the findings name globals and member accesses (`WeakMap`, `Reflect.get.bind(`) instead of `_classPrivateFieldGet` / `_superPropGet`. Coverage is the same either way.
+See [AGENTS.md](AGENTS.md) for how the check is built, what it lets through on purpose, and how the limits below were measured.
 
 ## Using Plain JavaScript
 
@@ -370,65 +362,4 @@ The `tests/` folder has its own `tsconfig.json` that extends the root config but
 
 ## Auto-Build on Save
 
-Instead of running `npm run build` manually every time, you can have it rebuild automatically whenever you save a file.
-
-### Option 1: Rollup Watch Mode (any editor)
-
-Run this in your terminal and leave it running:
-
-```bash
-npm run watch
-```
-
-Make sure you have the watch script in your `package.json`:
-
-```json
-"scripts": {
-  "build": "rollup --config",
-  "watch": "rollup --config --watch"
-}
-```
-
-Rollup will detect file changes and rebuild instantly.
-
-### Option 2: VS Code Task on Save
-
-If you're using VS Code you can make it run the build automatically on every save without keeping a terminal open yourself.
-
-1. Create `.vscode/tasks.json` in your project root:
-
-```json
-{
-    "version": "2.0.0",
-    "tasks": [
-        {
-            "label": "Watch & Build",
-            "type": "shell",
-            "command": "npm run watch",
-            "isBackground": true,
-            "problemMatcher": [],
-            "runOptions": {
-                "runOn": "folderOpen"
-            }
-        }
-    ]
-}
-```
-
-2. When VS Code asks _"This folder has tasks configured to run automatically"_, click **Allow**.
-
-The watch task will start automatically whenever you open the project folder and rebuild on every save.
-
-### Option 3: VS Code + Trigger Task on Save Extension
-
-If you want more control, install the [Trigger Task on Save](https://marketplace.visualstudio.com/items?itemName=Gruntfuggly.triggertaskonsave) extension, then add this to your `.vscode/settings.json`:
-
-```json
-{
-    "triggerTaskOnSave.tasks": {
-        "Watch & Build": ["src/**/*.ts"]
-    }
-}
-```
-
-This only triggers the build when files inside `src/` change, ignoring unrelated edits.
+Instead of running `npm run build` manually every time, run `npm run watch` and let Rollup rebuild whenever you save a file. For a VS Code task that starts on folder open, or the Trigger Task on Save extension, see [AGENTS.md](AGENTS.md#auto-build-on-save).
